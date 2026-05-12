@@ -1,9 +1,0 @@
-{
-  "name": "adofai-web-bridge-workspace",
-  "private": true,
-  "scripts": {
-    "build": "pnpm --filter @adofai-web-bridge/client build && pnpm --filter example-vite-vue build",
-    "dev": "pnpm --filter example-vite-vue dev"
-  },
-  "packageManager": "pnpm@9.15.0"
-}

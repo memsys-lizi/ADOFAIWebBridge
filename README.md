@@ -1,65 +1,87 @@
 # ADOFAIWebBridge
 
-ADOFAIWebBridge 是给 ADOFAI UnityModManager 模组使用的 WebUI 桥接 SDK。它让开发者用 C# 写游戏逻辑，用 Vite / Vue / TypeScript 写 Steam 叠加层 UI，并通过类似 Tauri 的 `invoke/listen` 模式通信。
+ADOFAIWebBridge 是给 ADOFAI/UnityModManager 模组使用的 WebUI Bridge。它提供：
 
-## 给使用者
+- `src-cs/ADOFAIWebBridge`：C# SDK，目标框架 `net481`。
+- `src`：Vite + Vue + TypeScript WebUI 工程。
+- WebSocket RPC：前端 `invoke`，C# `RegisterCommand`。
+- C# 到前端事件推送：C# `Emit`，前端 `listen`。
 
-如果你要在自己的模组里接入这套能力，先看：
-
-- [在你的模组中使用](docs/UsingInYourMod.md)
-- [API 文档](docs/API.md)
-- [开发调试](docs/Development.md)
-- [仓库结构说明](docs/RepositoryLayout.md)
-
-最小心智模型：
-
-```text
-你的 UMM Mod
-  引用 ADOFAIWebBridge.dll
-  启动本地服务器
-  注册 C# 命令
-  按快捷键打开 Steam Overlay
-
-你的 WebUI
-  Vite/Vue/React/Svelte 都可以
-  使用 TS client 的 invoke/listen
-  开发时走 Vite HMR
-  发布时构建到 webui/dist
-```
-
-## 仓库结构
-
-```text
-src/ADOFAIWebBridge       C# SDK 源码
-web/client                TypeScript 前端客户端
-web/example-vite-vue      Vite + Vue 示例前端
-examples/BasicOverlayMod  可运行的 UMM 示例模组
-docs                      文档
-```
-
-根目录的 `package.json` / `pnpm-workspace.yaml` 是为了同时管理 `web/client` 和示例前端；`.sln` 是为了同时构建 SDK 和示例模组。
-
-## 快速验证
+## 安装依赖
 
 ```powershell
-dotnet build .\ADOFAIWebBridge.sln -c Release
+cd E:\Documents\.NET\ADOFAIWebBridge\src
 pnpm install
+```
+
+## 开发前端
+
+先让你的模组启动 Bridge，再启动 Vite：
+
+```powershell
+$env:VITE_BRIDGE_PORT="39800"
+pnpm dev
+```
+
+`VITE_BRIDGE_PORT` 要和模组里的 `PreferredPort` 一致。
+
+## 构建前端
+
+```powershell
+cd E:\Documents\.NET\ADOFAIWebBridge\src
 pnpm build
 ```
 
-示例模组默认是生产模式，可以直接从游戏里打开已构建的 `webui/dist`。从 Steam 启动 ADOFAI，启用 `Basic Overlay Mod`，按 `F8` 打开 WebUI。
+使用方模组把这个目录复制到自己的输出目录：
 
-## 能力
+```text
+ADOFAIWebBridge\src\dist -> Mods\YourMod\webui\dist
+```
 
-- 本地 HTTP/WebSocket 服务
-- 生产模式托管 `webui/dist`
-- 开发模式打开 Vite dev server
-- 前端 `invoke()` 调 C# 命令
-- C# `Emit()` 推事件给前端
-- Steam Overlay 打开 WebUI
-- `ModId` 端口隔离
-- localhost-only + session token
+## C# 接入
 
-## 许可
+源码工程引用：
 
-MIT
+```xml
+<ProjectReference Include="..\ADOFAIWebBridge\src-cs\ADOFAIWebBridge\ADOFAIWebBridge.csproj" PrivateAssets="all" />
+```
+
+包引用：
+
+```xml
+<PackageReference Include="ADOFAIWebBridge" Version="0.1.0" />
+```
+
+基础用法：
+
+```csharp
+var bridge = WebBridge.ForUMM(modEntry, new WebBridgeOptions
+{
+    ModId = "com.example.your-mod",
+    DisplayName = "Your Mod",
+    PreferredPort = 39800,
+    WebRoot = Path.Combine(modEntry.Path, "webui", "dist"),
+    DevServerUrl = "http://127.0.0.1:5173/",
+    Mode = BridgeMode.Production
+});
+
+bridge.RegisterCommand("yourMod.getStatus", _ => new { ready = true });
+bridge.Start();
+```
+
+## 前端调用
+
+```ts
+const result = await bridge.invoke("yourMod.getStatus")
+
+bridge.listen("yourMod.changed", data => {
+  console.log(data)
+})
+```
+
+## 打包
+
+```powershell
+cd E:\Documents\.NET\ADOFAIWebBridge
+dotnet pack .\src-cs\ADOFAIWebBridge\ADOFAIWebBridge.csproj -c Release
+```
