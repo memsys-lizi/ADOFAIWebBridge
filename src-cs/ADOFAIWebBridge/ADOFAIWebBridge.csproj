@@ -24,5 +24,6 @@
 
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\build\ADOFAIWebBridge.props" Pack="true" PackagePath="build\" />
   </ItemGroup>
 </Project>
